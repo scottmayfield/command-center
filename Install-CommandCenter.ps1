@@ -14,7 +14,10 @@ $user = "$env:USERDOMAIN\$env:USERNAME"
 
 if (-not $SkipApp) {
     # The running app locks its exe; stop only this install's copy before publishing over it.
-    Get-Process CommandCenter -ErrorAction SilentlyContinue | Where-Object Path -eq $exe | Stop-Process
+    # Stop-Process returns before the exe is unlocked, so wait for the exit before publishing.
+    $running = @(Get-Process CommandCenter -ErrorAction SilentlyContinue | Where-Object Path -eq $exe)
+    $running | Stop-Process
+    $running | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue
     dotnet publish (Join-Path $PSScriptRoot 'app\CommandCenter.csproj') -c Release -r win-x64 --self-contained false `
         -p:PublishSingleFile=true -o $appDir --nologo -v quiet
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed (exit $LASTEXITCODE)" }

@@ -8,6 +8,8 @@
     <AssemblyName>CommandCenter</AssemblyName>
     <RootNamespace>CommandCenter</RootNamespace>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- Exe icon for Explorer and shortcuts. The window and tray use a live status dot instead. -->
+    <ApplicationIcon>Assets\CommandCenter.ico</ApplicationIcon>
     <!-- Single-file publish must unpack Skia/HarfBuzz native libraries to run. -->
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
