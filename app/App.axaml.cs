@@ -116,6 +116,13 @@ public partial class App : Application
         _tray = new TrayIcon { Menu = menu, ToolTipText = "Command Center", Icon = _icons[TrayState.Unknown] };
         _tray.Clicked += (_, _) => ShowWindow();
         TrayIcon.SetIcons(this, [_tray]);
+
+        // A second launch (for example the desktop icon) sets this signal instead of starting another copy.
+        if (Program.ShowSignal is { } signal)
+        {
+            new Thread(() => { while (signal.WaitOne()) Dispatcher.UIThread.Post(ShowWindow); })
+            { IsBackground = true, Name = "show-signal" }.Start();
+        }
     }
 
     private static NativeMenuItem MenuItem(string header, Action action)

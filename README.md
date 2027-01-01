@@ -90,6 +90,7 @@ and starts the app. Use `-SkipApp` for the HTML page only.
 `CommandCenter.exe [path\command-center.json] [--compact] [--screenshot out.png]`
 
 - Closing the window hides it to the tray. Use the tray menu's **Exit** to quit.
+- Only one copy runs. Starting it again (for example from a desktop shortcut) shows the running copy's window.
 - **Compact** shows only the top 5 in a small window that stays on top.
 - **Refresh** runs the collector task now.
 - `--screenshot` renders the window to a PNG and exits (for checking the layout).
