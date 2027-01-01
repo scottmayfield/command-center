@@ -1,0 +1,155 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:CommandCenter"
+        x:Class="CommandCenter.MainWindow"
+        x:DataType="local:DashboardView"
+        Title="Command Center"
+        Width="1180" Height="860" MinWidth="360" MinHeight="220">
+
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="PageBrush" Color="#F4F4F2" />
+          <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="LineBrush" Color="#E0E0DC" />
+          <SolidColorBrush x:Key="MutedBrush" Color="#666666" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="PageBrush" Color="#101010" />
+          <SolidColorBrush x:Key="CardBrush" Color="#191919" />
+          <SolidColorBrush x:Key="LineBrush" Color="#2E2E2E" />
+          <SolidColorBrush x:Key="MutedBrush" Color="#9C9C9C" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+
+      <DataTemplate x:Key="ItemTemplate" x:DataType="local:ItemView">
+        <Grid ColumnDefinitions="20,*" Margin="0,4">
+          <TextBlock Text="{Binding Icon}" Foreground="{Binding IconBrush}" FontWeight="Bold"
+                     ToolTip.Tip="{Binding SeverityLabel}" Margin="0,3,0,0" />
+          <StackPanel Grid.Column="1">
+            <DockPanel>
+              <Border DockPanel.Dock="Left" IsVisible="{Binding IsNew}" BorderBrush="#DC3C3D" BorderThickness="1"
+                      CornerRadius="3" Padding="4,0" Margin="0,0,6,0" VerticalAlignment="Center">
+                <TextBlock Text="NEW" FontSize="11" FontWeight="Bold" />
+              </Border>
+              <HyperlinkButton Tag="{Binding Link}" Click="OnLink" Padding="0" HorizontalAlignment="Left">
+                <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+              </HyperlinkButton>
+            </DockPanel>
+            <TextBlock Text="{Binding Detail}" IsVisible="{Binding HasDetail}" FontSize="12"
+                       Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
+          </StackPanel>
+        </Grid>
+      </DataTemplate>
+    </ResourceDictionary>
+  </Window.Resources>
+
+  <Window.Styles>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="14,10" />
+    </Style>
+    <Style Selector="TextBlock.h2">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+      <Setter Property="Margin" Value="0,12,0,0" />
+    </Style>
+  </Window.Styles>
+
+  <DockPanel Background="{DynamicResource PageBrush}">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="16,12">
+      <WrapPanel VerticalAlignment="Center">
+        <TextBlock x:Name="TitleText" Text="Command center" FontSize="20" FontWeight="SemiBold" Margin="0,0,14,4" VerticalAlignment="Center" />
+        <Border Classes="card" CornerRadius="12" Padding="10,2" Margin="0,0,14,4" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="{Binding StatusIcon}" Foreground="{Binding StatusBrush}" FontWeight="Bold" />
+            <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold" />
+          </StackPanel>
+        </Border>
+        <TextBlock Text="{Binding UpdatedText}" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,0,4" />
+      </WrapPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
+        <Button Content="Refresh" Click="OnRefresh" ToolTip.Tip="Run the collector task now" />
+        <Button Content="Page" Click="OnOpenPage" ToolTip.Tip="Open the HTML page" />
+        <ToggleButton x:Name="CompactToggle" Content="Compact" Click="OnCompact" ToolTip.Tip="Small window with only the top 5, kept on top" />
+        <ToggleButton x:Name="TopmostToggle" Content="On top" Click="OnTopmost" />
+      </StackPanel>
+    </Grid>
+
+    <Border DockPanel.Dock="Top" IsVisible="{Binding IsDataOld}" Margin="16,0,16,8" Padding="10,6"
+            BorderBrush="#DC3C3D" BorderThickness="1" CornerRadius="6" Background="{DynamicResource CardBrush}">
+      <TextBlock Text="{Binding DataOldText}" TextWrapping="Wrap" />
+    </Border>
+
+    <ScrollViewer>
+      <StackPanel Margin="16,0,16,16" Spacing="8">
+        <TextBlock Classes="h2" Text="DO NEXT" Margin="0" />
+        <Border Classes="card">
+          <StackPanel>
+            <ItemsControl ItemsSource="{Binding Top}" ItemTemplate="{StaticResource ItemTemplate}" />
+            <TextBlock Text="✓ Nothing needs you right now." IsVisible="{Binding TopIsEmpty}" />
+          </StackPanel>
+        </Border>
+
+        <StackPanel x:Name="DetailPanel" Spacing="8">
+          <TextBlock Classes="h2" Text="SOURCES" />
+          <ItemsControl ItemsSource="{Binding Sources}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="local:SourceView">
+                <Border Classes="card" Width="360" Margin="0,0,12,12" VerticalAlignment="Top">
+                  <StackPanel Spacing="2">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" />
+                      <Border IsVisible="{Binding Stale}" BorderBrush="#DC3C3D" BorderThickness="1" CornerRadius="3"
+                              Padding="4,0" VerticalAlignment="Center">
+                        <TextBlock Text="STALE" FontSize="11" FontWeight="Bold" />
+                      </Border>
+                    </StackPanel>
+                    <TextBlock Text="{Binding Meta}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
+                    <Border IsVisible="{Binding HasError}" BorderBrush="#DC3C3D" BorderThickness="3,0,0,0" Padding="8,0,0,0" Margin="0,4">
+                      <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+                    </Border>
+                    <TextBlock Text="{Binding Summary}" IsVisible="{Binding HasSummary}" TextWrapping="Wrap" Margin="0,2,0,4" />
+                    <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource ItemTemplate}" />
+                    <TextBlock Text="{Binding MoreText}" IsVisible="{Binding HasMore}" FontSize="12" Foreground="{DynamicResource MutedBrush}" />
+                    <HyperlinkButton Content="Latest report" IsVisible="{Binding HasReport}" Tag="{Binding Report}"
+                                     Click="OnLink" Padding="0" FontSize="12" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <StackPanel IsVisible="{Binding HasNeedsHuman}" Spacing="8">
+            <TextBlock Classes="h2" Text="NEEDS HUMAN" />
+            <Border Classes="card">
+              <ItemsControl ItemsSource="{Binding NeedsHuman}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="local:NeedsHumanView">
+                    <Grid ColumnDefinitions="20,*" Margin="0,4">
+                      <TextBlock Text="▲" Foreground="#FBB315" FontWeight="Bold" ToolTip.Tip="Needs human" />
+                      <StackPanel Grid.Column="1">
+                        <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Reason}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

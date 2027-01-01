@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="300">
+<title>Command center</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f4f4f2; --surface: #ffffff; --border: #e0e0dc;
+    --text: #191919; --muted: #666666; --link: #1757ac;
+    --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d; --info: #8a8a8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #101010; --surface: #191919; --border: #2e2e2e;
+      --text: #efefef; --muted: #9c9c9c; --link: #84b9f3;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #101010; --surface: #191919; --border: #2e2e2e;
+    --text: #efefef; --muted: #9c9c9c; --link: #84b9f3;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1400px; margin: 0 auto; padding: 16px; }
+  a { color: var(--link); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  h1 { font-size: 20px; margin: 0; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 24px 0 8px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid var(--border);
+          border-radius: 999px; background: var(--surface); font-weight: 600; max-width: 100%; }
+  .muted { color: var(--muted); }
+  .banner { margin-top: 12px; padding: 8px 12px; border: 1px solid var(--critical); border-radius: 8px; background: var(--surface); }
+  .fresh { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { display: inline-flex; gap: 5px; align-items: center; padding: 1px 8px; border: 1px solid var(--border);
+          border-radius: 999px; background: var(--surface); font-size: 12px; }
+  .icon { font-weight: 700; }
+  .sev-alert .icon, .icon.alert { color: var(--critical); }
+  .sev-action .icon, .icon.action { color: var(--warning); }
+  .sev-info .icon, .icon.info { color: var(--info); }
+  .icon.good { color: var(--good); }
+  ol.items, ul.items { list-style: none; margin: 0; padding: 0; }
+  .item { display: grid; grid-template-columns: 1.2em 1fr; gap: 0 6px; padding: 6px 0; border-top: 1px solid var(--border); }
+  .item:first-child { border-top: 0; }
+  .item .title { overflow-wrap: anywhere; }
+  .item .detail { grid-column: 2; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+  .badge { display: inline-block; margin-right: 6px; padding: 0 6px; border: 1px solid var(--critical); border-radius: 4px;
+           font-size: 11px; font-weight: 700; }
+  .top { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 14px; }
+  .top .item { padding: 8px 0; font-size: 15px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; min-width: 0; }
+  .card h3 { font-size: 15px; margin: 0; }
+  .card .meta { font-size: 12px; color: var(--muted); margin: 2px 0 6px; }
+  .card .summary { margin: 0 0 6px; }
+  .card .error { margin: 0 0 6px; color: var(--text); border-left: 3px solid var(--critical); padding-left: 8px; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 12px; padding-top: 6px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Command center</h1>
+    <span id="status" class="pill"></span>
+    <span id="updated" class="muted"></span>
+  </header>
+  <div id="collector-warning" class="banner" hidden></div>
+  <div id="fresh" class="fresh" aria-label="Agent check-ins"></div>
+
+  <h2>Do next</h2>
+  <div class="top"><ol id="top" class="items"></ol></div>
+
+  <h2>Sources</h2>
+  <div id="sources" class="grid"></div>
+
+  <div id="needs-human-section" hidden>
+    <h2>Needs human</h2>
+    <div class="top"><ul id="needs-human" class="items"></ul></div>
+  </div>
+</main>
+
+<script id="cc-data" type="application/json">__COMMAND_CENTER_DATA__</script>
+<script>
+  // The collector rewrites this page every 5 minutes and the meta refresh reloads it.
+  // Ages are recomputed every minute, so a stopped collector shows up as old data.
+  const data = JSON.parse(document.getElementById('cc-data').textContent);
+  // ✓ and ✕, not ✔ and ✖: those can render as color emoji, which ignores the status color.
+  const SEVERITY = { alert: ['✕', 'Alert'], action: ['▲', 'Action'], info: ['●', 'Info'] };
+  const STATUS = { red: ['✕', 'alert'], amber: ['▲', 'action'], green: ['✓', 'good'] };
+  const COLLECTOR_STALE_MINUTES = 15;
+
+  function el(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    Object.assign(node, props);
+    for (const child of children) if (child != null) node.append(child);
+    return node;
+  }
+  function minutesSince(iso) { return iso ? (Date.now() - new Date(iso).getTime()) / 60000 : Infinity; }
+  function ago(iso) {
+    const m = minutesSince(iso);
+    if (!isFinite(m)) return 'never';
+    if (m < 1) return 'just now';
+    if (m < 60) return `${Math.round(m)} min ago`;
+    if (m < 48 * 60) return `${Math.round(m / 60)} h ago`;
+    return `${Math.round(m / 1440)} d ago`;
+  }
+  function link(text, url) {
+    return url ? el('a', { href: url, textContent: text, target: '_blank', rel: 'noopener' }) : el('span', { textContent: text });
+  }
+  function item(i, showSource) {
+    const [icon, label] = SEVERITY[i.severity] || SEVERITY.info;
+    const title = el('span', { className: 'title' });
+    if (i.isNew && i.severity !== 'info') title.append(el('span', { className: 'badge', textContent: 'NEW' }));
+    title.append(link(i.title, i.url));
+    const detail = [showSource ? i.source : null, i.detail].filter(Boolean).join(' | ');
+    return el('li', { className: `item sev-${i.severity}` },
+      el('span', { className: 'icon', textContent: icon, title: label, ariaLabel: label }),
+      title,
+      detail ? el('span', { className: 'detail', textContent: detail }) : null);
+  }
+  function card(s) {
+    const meta = [];
+    if (s.lastCheck !== null && s.lastCheck !== undefined) meta.push(`checked ${ago(s.lastCheck)}`);
+    if (s.intervalMinutes) meta.push(s.intervalMinutes >= 1440 ? 'daily' : `every ${s.intervalMinutes} min`);
+    if (s.lastRun) meta.push(`last run ${s.lastRun.state}`);
+    const head = el('h3', {}, s.title);
+    if (s.stale) head.append(' ', el('span', { className: 'badge', textContent: 'STALE' }));
+    const shown = s.items.slice(0, 6), rest = s.items.slice(6);
+    const body = el('div', { className: 'card' }, head,
+      el('div', { className: 'meta', textContent: meta.join(' · ') }),
+      s.error ? el('p', { className: 'error', textContent: s.error }) : null,
+      s.summary ? el('p', { className: 'summary', textContent: s.summary }) : null,
+      shown.length ? el('ul', { className: 'items' }, ...shown.map(i => item(i, false))) : null);
+    if (rest.length) body.append(el('details', {}, el('summary', { textContent: `${rest.length} more` }),
+      el('ul', { className: 'items' }, ...rest.map(i => item(i, false)))));
+    if (s.reportUrl) body.append(el('div', { className: 'meta' }, link('Latest report', s.reportUrl)));
+    return body;
+  }
+
+  function render() {
+    const [icon, cls] = STATUS[data.status] || STATUS.green;
+    const c = data.counts;
+    const alerts = c.alerts === 0 ? 'No alerts' : `${c.alerts} alert${c.alerts === 1 ? '' : 's'}${c.newAlerts ? ` (${c.newAlerts} new)` : ''}`;
+    document.getElementById('status').replaceChildren(el('span', { className: `icon ${cls}`, textContent: icon }),
+      el('span', { textContent: `${alerts} · ${c.actions} actions` }));
+    document.getElementById('updated').textContent = `Updated ${ago(data.generatedAt)}`;
+    document.title = (data.status === 'red' ? '✕ ' : '') + 'Command center';
+
+    const old = minutesSince(data.generatedAt);
+    const warning = document.getElementById('collector-warning');
+    warning.hidden = old < COLLECTOR_STALE_MINUTES;
+    warning.textContent = `This data is ${Math.round(old)} minutes old. The collector runs every 5 minutes: check the task "\\Claude\\Command Center - collect" in Task Scheduler.`;
+
+    document.getElementById('fresh').replaceChildren(...data.sources.filter(s => s.intervalMinutes).map(s => {
+      const bad = s.stale || (s.lastRun && ['failed', 'killed'].includes(s.lastRun.state));
+      return el('span', { className: 'chip', title: s.summary || '' },
+        el('span', { className: `icon ${bad ? 'alert' : 'good'}`, textContent: bad ? '✕' : '✓' }),
+        `${s.title}: ${ago(s.lastCheck)}`);
+    }));
+
+    const top = document.getElementById('top');
+    top.replaceChildren(...(data.top.length ? data.top.map(i => item(i, true))
+      : [el('li', { className: 'item' }, el('span', { className: 'icon good', textContent: '✓' }), 'Nothing needs you right now.')]));
+
+    document.getElementById('sources').replaceChildren(...data.sources.map(card));
+
+    const needs = data.needsHuman || [];
+    document.getElementById('needs-human-section').hidden = needs.length === 0;
+    document.getElementById('needs-human').replaceChildren(...needs.map(n =>
+      el('li', { className: 'item' }, el('span', { className: 'icon action', textContent: '▲' }),
+        el('span', { className: 'title', textContent: n.title }),
+        el('span', { className: 'detail', textContent: n.reason || '' }))));
+  }
+
+  render();
+  setInterval(render, 60000);
+</script>
+</body>
+</html>

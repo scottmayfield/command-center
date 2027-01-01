@@ -1,0 +1,24 @@
+{
+  "htmlPath": "C:\\src\\reports\\command-center.html",
+  "github": { "myOpenPrs": true },
+  "jira": {
+    "browseUrl": "https://your-site.atlassian.net/browse/",
+    "queries": [
+      {
+        "title": "Mine, no update 7+ days",
+        "severity": "action",
+        "score": 35,
+        "jql": "project = PROJ AND statusCategory = \"In Progress\" AND assignee = currentUser() AND updated <= -7d ORDER BY updated ASC"
+      },
+      {
+        "title": "Team, In Progress, no update 7+ days",
+        "severity": "info",
+        "score": 0,
+        "jql": "project = PROJ AND statusCategory = \"In Progress\" AND (assignee != currentUser() OR assignee is EMPTY) AND updated <= -7d ORDER BY updated ASC"
+      }
+    ]
+  },
+  "needsHuman": [
+    { "title": "Release train", "reason": "Not collected yet." }
+  ]
+}
