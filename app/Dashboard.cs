@@ -27,15 +27,17 @@ public sealed record NeedsHuman(string Title, string? Reason);
 
 public enum TrayState { Unknown, Green, Amber, Red }
 
-public sealed record ItemView(string Icon, IBrush IconBrush, string SeverityLabel, string Title, string Detail, bool HasDetail, Uri? Link, bool IsNew);
-public sealed record SourceView(string Title, bool Stale, string Meta, string Summary, bool HasSummary, string Error, bool HasError,
-    IReadOnlyList<ItemView> Items, string MoreText, bool HasMore, Uri? Report, bool HasReport);
+public sealed record ItemView(string Icon, IBrush Brush, string Title, string Detail, bool HasDetail, string Source, Uri? Link, bool IsNew, string Tip);
+public sealed record SourceView(string Title, string HealthIcon, IBrush HealthBrush, string HealthText, string Meta,
+    string Summary, bool HasSummary, string Error, bool HasError, IReadOnlyList<ItemView> Items,
+    string MoreText, bool HasMore, Uri? Report, bool HasReport, bool HasFooter);
+public sealed record FreshView(string Icon, IBrush Brush, string Text, string Tip);
 public sealed record NeedsHumanView(string Title, string Reason);
 
 // What the window shows. Rebuilt from the last data every 30 s, so the ages stay current.
 public sealed record DashboardView(
     string StatusIcon, IBrush StatusBrush, string StatusText, string UpdatedText,
-    bool IsDataOld, string DataOldText,
+    bool IsDataOld, string DataOldText, IReadOnlyList<FreshView> Fresh,
     IReadOnlyList<ItemView> Top, bool TopIsEmpty,
     IReadOnlyList<SourceView> Sources, IReadOnlyList<NeedsHumanView> NeedsHuman, bool HasNeedsHuman,
     Uri? Page, TrayState Tray, string TrayText)
@@ -48,14 +50,14 @@ public sealed record DashboardView(
 
     // The collector runs every 5 minutes; three missed runs means it has stopped.
     private static readonly TimeSpan CollectorStale = TimeSpan.FromMinutes(15);
-    private const int ItemsPerCard = 6;
+    private const int ItemsPerCard = 5;
 
     public static DashboardView Build(DashboardData? data, string? loadError, DateTimeOffset now)
     {
         if (data is null)
         {
             var message = loadError ?? "Waiting for the first collector run.";
-            return new("…", Info, "No data", message, true, message, [], true, [], [], false, null, TrayState.Unknown,
+            return new("…", Info, "No data", message, true, message, [], [], true, [], [], false, null, TrayState.Unknown,
                 "Command Center: no data");
         }
 
@@ -77,39 +79,56 @@ public sealed record DashboardView(
             : "";
         if (loadError is not null) oldText = $"{loadError} {oldText}".Trim();
 
+        var fresh = data.Sources.Where(s => s.IntervalMinutes is not null).Select(s =>
+        {
+            var bad = IsBroken(s) || s.Stale;
+            var when = s.LastCheck is { } t ? $"{Ago(t, now)} ago" : "never";
+            return new FreshView(bad ? "✕" : "✓", bad ? Critical : Good, $"{s.Title} · {when}", s.Summary ?? "");
+        }).ToList();
         var sources = data.Sources.Select(s => BuildSource(s, now)).ToList();
         var needs = data.NeedsHuman.Select(n => new NeedsHumanView(n.Title, n.Reason ?? "")).ToList();
-        var top = data.Top.Select(i => BuildItem(i, showSource: true)).ToList();
+        var top = data.Top.Select(BuildItem).ToList();
 
         return new(icon, brush, status, $"Updated {Ago(data.GeneratedAt, now)} ago",
-            isOld || loadError is not null, oldText, top, top.Count == 0, sources, needs, needs.Count > 0,
+            isOld || loadError is not null, oldText, fresh, top, top.Count == 0, sources, needs, needs.Count > 0,
             ToUri(data.HtmlUrl), isOld ? TrayState.Unknown : tray,
             isOld ? "Command Center: data is old" : $"Command Center: {status}");
     }
 
+    private static bool IsBroken(Source s) => !string.IsNullOrEmpty(s.Error) || s.LastRun?.State is "failed" or "killed";
+
     private static SourceView BuildSource(Source s, DateTimeOffset now)
     {
+        var (icon, brush, health) =
+            !string.IsNullOrEmpty(s.Error) ? ("✕", Critical, "error")
+            : s.LastRun?.State is "failed" or "killed" ? ("✕", Critical, $"run {s.LastRun.State}")
+            : s.Stale ? ("▲", Warning, "stale")
+            : ("✓", Good, s.IntervalMinutes is null ? "ok" : "fresh");
+
         var meta = new List<string>();
         if (s.LastCheck is { } checkedAt) meta.Add($"checked {Ago(checkedAt, now)} ago");
         if (s.IntervalMinutes is { } minutes) meta.Add(minutes >= 1440 ? "daily" : $"every {minutes} min");
-        if (s.LastRun?.State is { } state) meta.Add($"last run {state}");
-        var items = s.Items.Take(ItemsPerCard).Select(i => BuildItem(i, showSource: false)).ToList();
+        meta.Add(s.Items.Count == 1 ? "1 item" : $"{s.Items.Count} items");
+
+        var items = s.Items.Take(ItemsPerCard).Select(BuildItem).ToList();
         var more = s.Items.Count - items.Count;
         var report = ToUri(s.ReportUrl);
-        return new(s.Title, s.Stale, string.Join(" · ", meta), s.Summary ?? "", !string.IsNullOrEmpty(s.Summary),
-            s.Error ?? "", !string.IsNullOrEmpty(s.Error), items, $"{more} more on the HTML page", more > 0, report, report is not null);
+        return new(s.Title, icon, brush, health, string.Join(" · ", meta), s.Summary ?? "", !string.IsNullOrEmpty(s.Summary),
+            s.Error ?? "", !string.IsNullOrEmpty(s.Error), items, $"+{more} more on the HTML page", more > 0,
+            report, report is not null, more > 0 || report is not null);
     }
 
-    private static ItemView BuildItem(DashboardItem i, bool showSource)
+    private static ItemView BuildItem(DashboardItem i)
     {
-        var (icon, brush, label) = i.Severity switch
+        var (icon, brush) = i.Severity switch
         {
-            "alert" => ("✕", Critical, "Alert"),
-            "action" => ("▲", Warning, "Action"),
-            _ => ("●", Info, "Info"),
+            "alert" => ("✕", Critical),
+            "action" => ("▲", Warning),
+            _ => ("●", Info),
         };
-        var detail = string.Join(" | ", new[] { showSource ? i.Source : null, i.Detail }.Where(p => !string.IsNullOrEmpty(p)));
-        return new(icon, brush, label, i.Title, detail, detail.Length > 0, ToUri(i.Url), i.IsNew && i.Severity != "info");
+        var detail = i.Detail ?? "";
+        var tip = detail.Length > 0 ? $"{i.Title}\n{detail}" : i.Title;
+        return new(icon, brush, i.Title, detail, detail.Length > 0, i.Source, ToUri(i.Url), i.IsNew && i.Severity != "info", tip);
     }
 
     public static string Ago(DateTimeOffset then, DateTimeOffset now)

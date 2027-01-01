@@ -35,11 +35,12 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             _desktop = desktop;
-            // Usage: CommandCenter.exe [path\command-center.json] [--compact] [--screenshot out.png]
+            // Usage: CommandCenter.exe [path\command-center.json] [--compact] [--size 1600x900] [--screenshot out.png]
             var args = desktop.Args ?? [];
-            var screenshotAt = Array.IndexOf(args, "--screenshot");
-            var screenshot = screenshotAt >= 0 && screenshotAt + 1 < args.Length ? args[screenshotAt + 1] : null;
-            _jsonPath = args.Where((a, i) => !a.StartsWith("--") && (screenshotAt < 0 || i != screenshotAt + 1)).FirstOrDefault() ?? DefaultJsonPath;
+            string? Option(string name) => Array.IndexOf(args, name) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+            var screenshot = Option("--screenshot");
+            var size = Option("--size");
+            _jsonPath = args.FirstOrDefault(a => !a.StartsWith("--") && a != screenshot && a != size) ?? DefaultJsonPath;
 
             _icons[TrayState.Unknown] = Dot(Color.Parse("#8a8a8a"));
             _icons[TrayState.Green] = Dot(Color.Parse("#0aac23"));
@@ -47,6 +48,8 @@ public partial class App : Application
             _icons[TrayState.Red] = Dot(Color.Parse("#dc3c3d"));
 
             _window = new MainWindow();
+            if (size?.Split('x') is [var w, var h] && double.TryParse(w, out var width) && double.TryParse(h, out var height))
+                (_window.Width, _window.Height) = (width, height);
             if (args.Contains("--compact")) _window.SetCompact(true);
             desktop.MainWindow = _window;
             if (screenshot is null) CreateTray();

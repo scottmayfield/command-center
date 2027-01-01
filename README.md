@@ -87,13 +87,16 @@ and starts the app. Use `-SkipApp` for the HTML page only.
 
 ## App
 
-`CommandCenter.exe [path\command-center.json] [--compact] [--screenshot out.png]`
+`CommandCenter.exe [path\command-center.json] [--compact] [--size 1600x900] [--screenshot out.png]`
+
+- The layout follows the window width: from 1500 px, Do next and Needs human form a left rail beside the
+  source cards. Below that they stack. Cards pack into as many columns as fit at about 380 px each.
 
 - Closing the window hides it to the tray. Use the tray menu's **Exit** to quit.
 - Only one copy runs. Starting it again (for example from a desktop shortcut) shows the running copy's window.
 - **Compact** shows only the top 5 in a small window that stays on top.
 - **Refresh** runs the collector task now.
-- `--screenshot` renders the window to a PNG and exits (for checking the layout).
+- `--screenshot` renders the window to a PNG and exits (for checking the layout). `--size` sets the window size first.
 
 ## Test
 

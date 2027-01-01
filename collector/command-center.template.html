@@ -8,79 +8,110 @@
 <style>
   :root {
     color-scheme: light;
-    --bg: #f4f4f2; --surface: #ffffff; --border: #e0e0dc;
-    --text: #191919; --muted: #666666; --link: #1757ac;
+    --bg: #f3f3f1; --surface: #ffffff; --border: #e2e2de; --hover: rgba(0, 0, 0, .06);
+    --text: #191919; --muted: #626262; --link: #1757ac;
     --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d; --info: #8a8a8a;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       color-scheme: dark;
-      --bg: #101010; --surface: #191919; --border: #2e2e2e;
-      --text: #efefef; --muted: #9c9c9c; --link: #84b9f3;
+      --bg: #0e0e0f; --surface: #18181a; --border: #2a2a2e; --hover: rgba(255, 255, 255, .08);
+      --text: #ededed; --muted: #9a9a9f; --link: #84b9f3;
     }
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --bg: #101010; --surface: #191919; --border: #2e2e2e;
-    --text: #efefef; --muted: #9c9c9c; --link: #84b9f3;
+    --bg: #0e0e0f; --surface: #18181a; --border: #2a2a2e; --hover: rgba(255, 255, 255, .08);
+    --text: #ededed; --muted: #9a9a9f; --link: #84b9f3;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
-  main { max-width: 1400px; margin: 0 auto; padding: 16px; }
+  main { max-width: 2600px; margin: 0 auto; padding: 16px 20px 28px; }
+  @media (max-width: 600px) { main { padding: 12px 16px 24px; } }
   a { color: var(--link); text-decoration: none; }
   a:hover { text-decoration: underline; }
-  h1 { font-size: 20px; margin: 0; }
-  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 24px 0 8px; }
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid var(--border);
-          border-radius: 999px; background: var(--surface); font-weight: 600; max-width: 100%; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0; }
+  h2 { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px 4px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border: 1px solid var(--border);
+          border-radius: 999px; background: var(--surface); font-size: 12px; white-space: nowrap; }
+  .pill { font-size: 14px; font-weight: 600; padding: 3px 11px; max-width: 100%; white-space: normal; }
   .muted { color: var(--muted); }
-  .banner { margin-top: 12px; padding: 8px 12px; border: 1px solid var(--critical); border-radius: 8px; background: var(--surface); }
-  .fresh { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-  .chip { display: inline-flex; gap: 5px; align-items: center; padding: 1px 8px; border: 1px solid var(--border);
-          border-radius: 999px; background: var(--surface); font-size: 12px; }
   .icon { font-weight: 700; }
-  .sev-alert .icon, .icon.alert { color: var(--critical); }
-  .sev-action .icon, .icon.action { color: var(--warning); }
-  .sev-info .icon, .icon.info { color: var(--info); }
-  .icon.good { color: var(--good); }
-  ol.items, ul.items { list-style: none; margin: 0; padding: 0; }
-  .item { display: grid; grid-template-columns: 1.2em 1fr; gap: 0 6px; padding: 6px 0; border-top: 1px solid var(--border); }
-  .item:first-child { border-top: 0; }
-  .item .title { overflow-wrap: anywhere; }
-  .item .detail { grid-column: 2; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-  .badge { display: inline-block; margin-right: 6px; padding: 0 6px; border: 1px solid var(--critical); border-radius: 4px;
-           font-size: 11px; font-weight: 700; }
-  .top { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 14px; }
-  .top .item { padding: 8px 0; font-size: 15px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 12px; }
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; min-width: 0; }
-  .card h3 { font-size: 15px; margin: 0; }
+  .icon.alert { color: var(--critical); } .icon.action { color: var(--warning); } .icon.good { color: var(--good); } .icon.info { color: var(--info); }
+  .fresh { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 18px; }
+  .banner { margin: 0 0 16px; padding: 8px 12px; border: 1px solid var(--critical); border-radius: 8px; background: var(--surface); }
+  .badge { display: inline-block; margin-right: 6px; padding: 0 5px; border: 1px solid var(--critical); border-radius: 3px;
+           font-size: 10px; font-weight: 700; line-height: 1.5; vertical-align: 1px; color: var(--text); }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+
+  /* Layout: stacked by default; from 1500 px, Do next and Needs human form a left rail beside the cards. */
+  .layout { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr);
+            grid-template-areas: "next" "sources" "needs"; }
+  #next { grid-area: next; } #sources-section { grid-area: sources; } #needs-human-section { grid-area: needs; }
+  @media (min-width: 1500px) {
+    .layout { grid-template-columns: clamp(460px, 30vw, 620px) minmax(0, 1fr); grid-template-rows: auto 1fr;
+              grid-template-areas: "next sources" "needs sources"; align-items: start; }
+  }
+
+  /* Rows: the whole row is the link. Severity = icon shape + color; Do next rows add a color stripe. */
+  ul.items, ol.items { list-style: none; margin: 0; padding: 0; }
+  .items > li { break-inside: avoid; }
+  .sev-alert { --sev: var(--critical); } .sev-action { --sev: var(--warning); } .sev-info { --sev: var(--info); }
+  .row { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 0 8px; padding: 7px 8px; border-radius: 6px; color: inherit; }
+  a.row:hover { background: var(--hover); text-decoration: none; }
+  .row .icon { color: var(--sev); }
+  .row .title, .row .meta { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .row .title { font-weight: 600; font-size: 13.5px; -webkit-line-clamp: 2; }
+  .row .meta { color: var(--muted); font-size: 12px; -webkit-line-clamp: 2; }
+  .row .meta b { color: var(--muted); margin-right: 8px; }
+  #next .panel { padding: 8px; }
+  #top { columns: 520px; column-gap: 8px; }
+  #top .row { grid-template-columns: 22px minmax(0, 1fr); border-left: 3px solid var(--sev); border-radius: 0 6px 6px 0; padding-left: 10px; margin: 2px 0; }
+  #top .row .title { font-size: 15px; }
+  #top .row .meta { -webkit-line-clamp: 1; }
+
+  /* Cards: CSS columns give a masonry layout, so cards of different heights leave no holes. */
+  .cards { columns: 380px; column-gap: 14px; }
+  .card { break-inside: avoid; margin: 0 0 14px; padding: 14px 16px; }
+  .card-head { display: flex; align-items: center; gap: 8px; }
+  .card h3 { flex: 1; min-width: 0; margin: 0; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .chip { font-size: 11px; padding: 0 7px; }
   .card .meta { font-size: 12px; color: var(--muted); margin: 2px 0 6px; }
-  .card .summary { margin: 0 0 6px; }
-  .card .error { margin: 0 0 6px; color: var(--text); border-left: 3px solid var(--critical); padding-left: 8px; }
-  details summary { cursor: pointer; color: var(--muted); font-size: 12px; padding-top: 6px; }
+  .card .summary { margin: 0 0 6px; font-size: 13px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .card .error { margin: 0 0 6px; font-size: 12.5px; border-left: 3px solid var(--critical); padding-left: 8px; }
+  .card .items { margin: 0 -8px; }
+  .card-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; margin-top: 4px; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  #needs-human-section .panel { padding: 10px 16px; }
+  .need { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 0 8px; padding: 5px 0; }
+  .need .title { font-weight: 600; font-size: 13.5px; }
+  .need .meta { grid-column: 2; color: var(--muted); font-size: 12px; }
 </style>
 </head>
 <body>
 <main>
   <header>
     <h1>Command center</h1>
-    <span id="status" class="pill"></span>
+    <span id="status" class="chip pill"></span>
     <span id="updated" class="muted"></span>
   </header>
-  <div id="collector-warning" class="banner" hidden></div>
   <div id="fresh" class="fresh" aria-label="Agent check-ins"></div>
+  <div id="collector-warning" class="banner" hidden></div>
 
-  <h2>Do next</h2>
-  <div class="top"><ol id="top" class="items"></ol></div>
-
-  <h2>Sources</h2>
-  <div id="sources" class="grid"></div>
-
-  <div id="needs-human-section" hidden>
-    <h2>Needs human</h2>
-    <div class="top"><ul id="needs-human" class="items"></ul></div>
+  <div class="layout">
+    <section id="next">
+      <h2>Do next</h2>
+      <div class="panel"><ol id="top" class="items"></ol></div>
+    </section>
+    <section id="sources-section">
+      <h2>Sources</h2>
+      <div id="sources" class="cards"></div>
+    </section>
+    <section id="needs-human-section" hidden>
+      <h2>Needs human</h2>
+      <div class="panel" id="needs-human"></div>
+    </section>
   </div>
 </main>
 
@@ -93,6 +124,7 @@
   const SEVERITY = { alert: ['✕', 'Alert'], action: ['▲', 'Action'], info: ['●', 'Info'] };
   const STATUS = { red: ['✕', 'alert'], amber: ['▲', 'action'], green: ['✓', 'good'] };
   const COLLECTOR_STALE_MINUTES = 15;
+  const ITEMS_PER_CARD = 5;
 
   function el(tag, props = {}, ...children) {
     const node = document.createElement(tag);
@@ -109,36 +141,46 @@
     if (m < 48 * 60) return `${Math.round(m / 60)} h ago`;
     return `${Math.round(m / 1440)} d ago`;
   }
-  function link(text, url) {
-    return url ? el('a', { href: url, textContent: text, target: '_blank', rel: 'noopener' }) : el('span', { textContent: text });
+  function broken(s) { return !!s.error || (s.lastRun && ['failed', 'killed'].includes(s.lastRun.state)); }
+  function health(s) {
+    if (s.error) return ['✕', 'alert', 'error'];
+    if (s.lastRun && ['failed', 'killed'].includes(s.lastRun.state)) return ['✕', 'alert', `run ${s.lastRun.state}`];
+    if (s.stale) return ['▲', 'action', 'stale'];
+    return ['✓', 'good', s.intervalMinutes ? 'fresh' : 'ok'];
   }
-  function item(i, showSource) {
+
+  // One row. inTop adds the source name and keeps the meta line to one line (CSS).
+  function item(i, inTop) {
     const [icon, label] = SEVERITY[i.severity] || SEVERITY.info;
-    const title = el('span', { className: 'title' });
-    if (i.isNew && i.severity !== 'info') title.append(el('span', { className: 'badge', textContent: 'NEW' }));
-    title.append(link(i.title, i.url));
-    const detail = [showSource ? i.source : null, i.detail].filter(Boolean).join(' | ');
-    return el('li', { className: `item sev-${i.severity}` },
-      el('span', { className: 'icon', textContent: icon, title: label, ariaLabel: label }),
-      title,
-      detail ? el('span', { className: 'detail', textContent: detail }) : null);
+    const row = el(i.url ? 'a' : 'div', { className: `row sev-${i.severity}`, title: [i.title, i.detail].filter(Boolean).join('\n') });
+    if (i.url) Object.assign(row, { href: i.url, target: '_blank', rel: 'noopener' });
+    const meta = el('span', { className: 'meta' });
+    if (i.isNew && i.severity !== 'info') meta.append(el('span', { className: 'badge', textContent: 'NEW' }));
+    if (inTop) meta.append(el('b', { textContent: i.source }));
+    if (i.detail) meta.append(i.detail);
+    row.append(el('span', { className: 'icon', textContent: icon, ariaLabel: label }),
+      el('span', {}, el('span', { className: 'title', textContent: i.title }), meta.childNodes.length ? meta : null));
+    return el('li', {}, row);
   }
+
   function card(s) {
+    const [icon, cls, text] = health(s);
     const meta = [];
-    if (s.lastCheck !== null && s.lastCheck !== undefined) meta.push(`checked ${ago(s.lastCheck)}`);
+    if (s.lastCheck) meta.push(`checked ${ago(s.lastCheck)}`);
     if (s.intervalMinutes) meta.push(s.intervalMinutes >= 1440 ? 'daily' : `every ${s.intervalMinutes} min`);
-    if (s.lastRun) meta.push(`last run ${s.lastRun.state}`);
-    const head = el('h3', {}, s.title);
-    if (s.stale) head.append(' ', el('span', { className: 'badge', textContent: 'STALE' }));
-    const shown = s.items.slice(0, 6), rest = s.items.slice(6);
-    const body = el('div', { className: 'card' }, head,
+    meta.push(s.items.length === 1 ? '1 item' : `${s.items.length} items`);
+    const shown = s.items.slice(0, ITEMS_PER_CARD), rest = s.items.slice(ITEMS_PER_CARD);
+    const body = el('article', { className: 'card panel' },
+      el('div', { className: 'card-head' }, el('h3', { textContent: s.title, title: s.title }),
+        el('span', { className: 'chip' }, el('span', { className: `icon ${cls}`, textContent: icon }), text)),
       el('div', { className: 'meta', textContent: meta.join(' · ') }),
       s.error ? el('p', { className: 'error', textContent: s.error }) : null,
-      s.summary ? el('p', { className: 'summary', textContent: s.summary }) : null,
+      s.summary ? el('p', { className: 'summary', textContent: s.summary, title: s.summary }) : null,
       shown.length ? el('ul', { className: 'items' }, ...shown.map(i => item(i, false))) : null);
-    if (rest.length) body.append(el('details', {}, el('summary', { textContent: `${rest.length} more` }),
-      el('ul', { className: 'items' }, ...rest.map(i => item(i, false)))));
-    if (s.reportUrl) body.append(el('div', { className: 'meta' }, link('Latest report', s.reportUrl)));
+    const more = rest.length ? el('details', {}, el('summary', { textContent: `+${rest.length} more` }),
+      el('ul', { className: 'items' }, ...rest.map(i => item(i, false)))) : el('span');
+    if (rest.length || s.reportUrl) body.append(el('div', { className: 'card-foot' }, more,
+      s.reportUrl ? el('a', { href: s.reportUrl, textContent: 'Latest report', target: '_blank', rel: 'noopener' }) : null));
     return body;
   }
 
@@ -157,24 +199,24 @@
     warning.textContent = `This data is ${Math.round(old)} minutes old. The collector runs every 5 minutes: check the task "\\Claude\\Command Center - collect" in Task Scheduler.`;
 
     document.getElementById('fresh').replaceChildren(...data.sources.filter(s => s.intervalMinutes).map(s => {
-      const bad = s.stale || (s.lastRun && ['failed', 'killed'].includes(s.lastRun.state));
+      const bad = broken(s) || s.stale;
       return el('span', { className: 'chip', title: s.summary || '' },
         el('span', { className: `icon ${bad ? 'alert' : 'good'}`, textContent: bad ? '✕' : '✓' }),
-        `${s.title}: ${ago(s.lastCheck)}`);
+        `${s.title} · ${ago(s.lastCheck)}`);
     }));
 
-    const top = document.getElementById('top');
-    top.replaceChildren(...(data.top.length ? data.top.map(i => item(i, true))
-      : [el('li', { className: 'item' }, el('span', { className: 'icon good', textContent: '✓' }), 'Nothing needs you right now.')]));
+    document.getElementById('top').replaceChildren(...(data.top.length ? data.top.map(i => item(i, true))
+      : [el('li', {}, el('div', { className: 'row sev-info' }, el('span', { className: 'icon good', textContent: '✓' }),
+          el('span', { className: 'title', textContent: 'Nothing needs you right now.' })))]));
 
     document.getElementById('sources').replaceChildren(...data.sources.map(card));
 
     const needs = data.needsHuman || [];
     document.getElementById('needs-human-section').hidden = needs.length === 0;
     document.getElementById('needs-human').replaceChildren(...needs.map(n =>
-      el('li', { className: 'item' }, el('span', { className: 'icon action', textContent: '▲' }),
+      el('div', { className: 'need' }, el('span', { className: 'icon action', textContent: '▲' }),
         el('span', { className: 'title', textContent: n.title }),
-        el('span', { className: 'detail', textContent: n.reason || '' }))));
+        el('span', { className: 'meta', textContent: n.reason || '' }))));
   }
 
   render();
