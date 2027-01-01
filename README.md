@@ -20,7 +20,7 @@ The collector is read-only: it never writes to GitHub or Jira.
 | Section | Content |
 |---|---|
 | Status | ✕ red = an alert that is new in the last 24 h · ▲ amber = open alerts · ✓ green = no alerts |
-| Do next | The top 5 alerts and actions. Alerts come first, then new items, then score. One entry per link. |
+| Do next | The top 5 alerts and actions. Alerts come first, then higher scores, then new items. One entry per link. |
 | Sources | One card per agent, plus "My open PRs" and "Jira hygiene". Each card shows when the agent last checked in and marks it STALE after two missed intervals. |
 | Needs human | Checks that this tool cannot do (rows from the settings file). |
 
@@ -40,7 +40,7 @@ The agent adapters read the state files of my own agents. They are examples: cha
 | Source | Reads |
 |---|---|
 | `scalyr-error-watch` | `status.log`, `state.json` findings seen in the last 48 h, newest report |
-| `ticket-refinement` | `status.log` (the "needs …: N" count), newest report |
+| `ticket-refinement` | Live `twg` query of the queue with comments (`ticketRefinement.jql`); `status.log` for the last cycle; newest report |
 | `pr-review-watch` | `state.json` (PRs reviewed in the last 7 days), `review-stats.jsonl`, `agent-config.json` owner |
 | `signal-to-fix` | `sweep-ledger.json` (last 3 days) |
 | `spec-sync` | `state.json` (open sync PR, last run), `agent-config.json` repo |
@@ -83,6 +83,8 @@ and starts the app. Use `-SkipApp` for the HTML page only.
 | `github.myOpenPrs` | `true` | `false` skips the GitHub search |
 | `jira.browseUrl` | none | Prefix for ticket links, for example `https://your-site.atlassian.net/browse/` |
 | `jira.queries` | none | `[{ "title", "jql", "severity": "action" or "info", "score" }]` |
+| `ticketRefinement.jql` | none | Your refinement queue. Each ticket whose newest relevant comment is the agent's question is listed live: "Answer" when you are the Reporter, "Nudge" after 3 working days for other Reporters. Without it, the card shows the count from the agent's log. |
+| `ticketRefinement.signature` | `Claude Ticket Refinement Agent` | Text that marks the agent's own Jira comments |
 | `needsHuman` | none | `[{ "title", "reason" }]` rows to always show |
 
 ## App

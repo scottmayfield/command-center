@@ -1,6 +1,7 @@
 {
   "htmlPath": "C:\\src\\reports\\command-center.html",
   "github": { "myOpenPrs": true },
+  "ticketRefinement": { "jql": "project = PROJ AND assignee = currentUser() AND status = New ORDER BY updated ASC" },
   "jira": {
     "browseUrl": "https://your-site.atlassian.net/browse/",
     "queries": [

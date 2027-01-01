@@ -28,9 +28,8 @@ public sealed record NeedsHuman(string Title, string? Reason);
 public enum TrayState { Unknown, Green, Amber, Red }
 
 public sealed record ItemView(string Icon, IBrush Brush, string Title, string Detail, bool HasDetail, string Source, Uri? Link, bool IsNew, string Tip);
-public sealed record SourceView(string Title, string HealthIcon, IBrush HealthBrush, string HealthText, string Meta,
-    string Summary, bool HasSummary, string Error, bool HasError, IReadOnlyList<ItemView> Items,
-    string MoreText, bool HasMore, Uri? Report, bool HasReport, bool HasFooter);
+public sealed record SourceView(string Title, string Count, string HealthIcon, IBrush HealthBrush, string HealthText, string Meta,
+    bool HasMeta, string Summary, bool HasSummary, string Error, bool HasError, IReadOnlyList<ItemView> Items, Uri? Report, bool HasReport);
 public sealed record FreshView(string Icon, IBrush Brush, string Text, string Tip);
 public sealed record NeedsHumanView(string Title, string Reason);
 
@@ -50,7 +49,6 @@ public sealed record DashboardView(
 
     // The collector runs every 5 minutes; three missed runs means it has stopped.
     private static readonly TimeSpan CollectorStale = TimeSpan.FromMinutes(15);
-    private const int ItemsPerCard = 5;
 
     public static DashboardView Build(DashboardData? data, string? loadError, DateTimeOffset now)
     {
@@ -108,14 +106,12 @@ public sealed record DashboardView(
         var meta = new List<string>();
         if (s.LastCheck is { } checkedAt) meta.Add($"checked {Ago(checkedAt, now)} ago");
         if (s.IntervalMinutes is { } minutes) meta.Add(minutes >= 1440 ? "daily" : $"every {minutes} min");
-        meta.Add(s.Items.Count == 1 ? "1 item" : $"{s.Items.Count} items");
 
-        var items = s.Items.Take(ItemsPerCard).Select(BuildItem).ToList();
-        var more = s.Items.Count - items.Count;
+        // Every item: the card has a fixed height and its list scrolls.
         var report = ToUri(s.ReportUrl);
-        return new(s.Title, icon, brush, health, string.Join(" · ", meta), s.Summary ?? "", !string.IsNullOrEmpty(s.Summary),
-            s.Error ?? "", !string.IsNullOrEmpty(s.Error), items, $"+{more} more on the HTML page", more > 0,
-            report, report is not null, more > 0 || report is not null);
+        return new(s.Title, s.Items.Count.ToString(), icon, brush, health, string.Join(" · ", meta), meta.Count > 0, s.Summary ?? "",
+            !string.IsNullOrEmpty(s.Summary), s.Error ?? "", !string.IsNullOrEmpty(s.Error), s.Items.Select(BuildItem).ToList(),
+            report, report is not null);
     }
 
     private static ItemView BuildItem(DashboardItem i)

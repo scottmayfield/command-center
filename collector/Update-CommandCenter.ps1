@@ -14,7 +14,8 @@ The scheduled task "\Claude\Command Center - collect" runs this every 5 minutes 
 param(
     [string]$SettingsPath = (Join-Path $env:LOCALAPPDATA 'claude-agents\command-center\command-center.settings.json'),
     [switch]$Offline,                              # skip GitHub and Jira (tests)
-    [datetimeoffset]$Now = [datetimeoffset]::Now   # tests pin the clock
+    [datetimeoffset]$Now = [datetimeoffset]::Now,  # tests pin the clock
+    [string]$RefinementFixture                     # tests: a twg query result to use instead of Jira
 )
 $ErrorActionPreference = 'Stop'
 # The scheduled task's headless console uses code page 437; gh and twg write UTF-8.
@@ -171,12 +172,76 @@ function Add-TicketRefinement($source, [string]$dir) {
     $report = Get-NewestFile (Join-Path $dir 'reports') '*.html'
     $source.reportUrl = Get-FileUrl $report.FullName
     if ($last -match 'FAILED') { Add-Item $source "failed:refinement:$last" 'alert' 95 "Ticket refinement: $(Remove-Stamp $last)" '' $source.reportUrl }
-    # The count is only on cycles that acted; the newest one is the current list.
-    $needs = $lines | Where-Object { $_ -match 'needs \w+: \d+' } | Select-Object -Last 1
-    if ($needs -match '^(\S+)\s.*needs \w+: (\d+)' -and [int]$Matches[2] -gt 0) {
-        Add-Item $source 'refinement:needs-you' 'action' 50 "$($Matches[2]) refinement tickets wait for your answer" `
-            "Count from the cycle at $($Matches[1]); the list is in the latest cycle report." $source.reportUrl
+
+    $issues = Get-RefinementIssues
+    if ($null -eq $issues) {
+        # No live query (offline, or no ticketRefinement.jql setting): the count from the agent's log.
+        # The count is only on cycles that acted; the newest one is the current list.
+        $needs = $lines | Where-Object { $_ -match 'needs \w+: \d+' } | Select-Object -Last 1
+        if ($needs -match '^(\S+)\s.*needs \w+: (\d+)' -and [int]$Matches[2] -gt 0) {
+            Add-Item $source 'refinement:needs-you' 'action' 50 "$($Matches[2]) refinement tickets wait for your answer" `
+                "Count from the cycle at $($Matches[1]); the list is in the latest cycle report." $source.reportUrl
+        }
+        return
     }
+
+    $waiting = @(Get-RefinementWaiting $issues | Sort-Object { $_.AskedAt })   # longest wait first
+    foreach ($w in $waiting) {
+        $i = $w.Issue
+        $url = if ($i.url) { $i.url } else { Get-JiraUrl $i.key }
+        $detail = "Asked $(Format-When $w.AskedAt) | waiting $($w.WorkingDays) working days"
+        if ($w.Mine) {
+            Add-Item $source "refine:$($i.key)" 'action' 50 "Answer $($i.key): $($i.summary)" $detail $url
+        }
+        elseif ($w.WorkingDays -gt 3) {
+            # Same rule as the agent's own list for the ticket owner: a Reporter silent for over 3 working days needs a nudge.
+            Add-Item $source "refine:$($i.key)" 'action' 30 "Nudge $($i.reporter.displayName): $($i.key) $($i.summary)" $detail $url
+        }
+        else {
+            Add-Item $source "refine:$($i.key)" 'info' 0 "Waiting on $($i.reporter.displayName): $($i.key) $($i.summary)" $detail $url
+        }
+    }
+    $mine = @($waiting | Where-Object Mine).Count
+    $source.summary = "$mine wait for your answer · $($waiting.Count - $mine) wait on others. Last agent cycle: $(Remove-Stamp $last)"
+}
+
+# Your refinement queue with comments, from the ticketRefinement.jql setting. $null = no live query.
+function Get-RefinementIssues {
+    if ($RefinementFixture) { return , @((Read-JsonFile $RefinementFixture).data.issues) }
+    $jql = "$($settings.ticketRefinement.jql)"
+    if ($Offline -or -not $jql) { return $null }
+    $result = Invoke-Native 'twg' @('jira', 'workitem', 'query', '--jql', $jql, '--fields', 'summary,reporter,assignee,updated,comment',
+        '--limit', '100', '-o', 'json', '--output-summary', 'none') | ConvertFrom-Json -AsHashtable -DateKind String
+    , @($result.data.issues)   # the comma keeps an empty result an empty array, not $null
+}
+
+# A ticket waits when its newest relevant comment is the agent's signed question. Relevant = agent-signed, or
+# written by the Reporter (the ticket-refinement skill's own rule); other people's comments do not count.
+# The agent posts from the assignee's account, so only the signature tells its comments apart.
+function Get-RefinementWaiting($issues) {
+    $signature = if ($settings.ticketRefinement.signature) { $settings.ticketRefinement.signature } else { 'Claude Ticket Refinement Agent' }
+    $isAgent = { param($c) ($c.body | ConvertTo-Json -Depth 60 -Compress).Contains($signature) }
+    foreach ($i in $issues) {
+        $relevant = @($i.comment.comments | Where-Object { (& $isAgent $_) -or $_.author.accountId -eq $i.reporter.accountId })
+        $newest = $relevant | Sort-Object { [datetimeoffset]$_.created } | Select-Object -Last 1
+        if (-not $newest -or -not (& $isAgent $newest)) { continue }
+        $asked = [datetimeoffset]$newest.created
+        [pscustomobject]@{
+            Issue       = $i
+            Mine        = $i.reporter.accountId -eq $i.assignee.accountId   # the queue JQL is your tickets, so assignee = you
+            AskedAt     = $asked
+            WorkingDays = Get-WorkingDays $asked $Now
+        }
+    }
+}
+
+# Weekdays after the day of $from, up to and including the day of $to.
+function Get-WorkingDays([datetimeoffset]$from, [datetimeoffset]$to) {
+    $days = 0
+    for ($d = $from.LocalDateTime.Date.AddDays(1); $d -le $to.LocalDateTime.Date; $d = $d.AddDays(1)) {
+        if ($d.DayOfWeek -notin [DayOfWeek]::Saturday, [DayOfWeek]::Sunday) { $days++ }
+    }
+    $days
 }
 
 function Add-PrReviewWatch($source, [string]$dir) {
@@ -372,12 +437,15 @@ try {
         $item.isNew = ($Now - $first).TotalHours -lt 24
     }
 
-    # ---------- rank: alerts first, then new, then score; one entry per link ----------
+    # ---------- rank: alerts first, then score, then new; one entry per link ----------
+    # Score before newness: a source that starts reporting many items at once (all "new") must not push
+    # higher-scored work, such as failing CI, out of the top 5.
     $rank = @{ alert = 0; action = 1 }
     $top = [Collections.Generic.List[object]]::new()
     $usedUrls = @{}
+    # -Stable: equal scores keep the adapters' order (for example, the longest-waiting refinement ticket first).
     $candidates = $all | Where-Object { $rank.ContainsKey($_.severity) } |
-        Sort-Object { $rank[$_.severity] }, { -not $_.isNew }, @{ Expression = { $_.score }; Descending = $true }
+        Sort-Object -Stable { $rank[$_.severity] }, @{ Expression = { $_.score }; Descending = $true }, { -not $_.isNew }
     foreach ($item in $candidates) {
         if ($item.url -and $usedUrls.ContainsKey($item.url)) { continue }
         if ($item.url) { $usedUrls[$item.url] = $true }

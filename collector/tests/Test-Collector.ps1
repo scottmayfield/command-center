@@ -63,8 +63,8 @@ $settingsPath = Join-Path $root 'settings.json'
 @{ agentsRoot = $agents; runnerRoot = $runner; outputDir = $out; jira = @{ browseUrl = 'https://example.invalid/browse/' } } |
     ConvertTo-Json | Set-Content $settingsPath -Encoding utf8
 
-function Invoke-Collector {
-    & pwsh -NoProfile -File $collector -SettingsPath $settingsPath -Offline -Now $now.ToString('o')
+function Invoke-Collector([string[]]$extra = @()) {
+    & pwsh -NoProfile -File $collector -SettingsPath $settingsPath -Offline -Now $now.ToString('o') @extra
     if ($LASTEXITCODE -ne 0) { throw "collector exit $LASTEXITCODE" }
     Get-Content (Join-Path $out 'command-center.json') -Raw | ConvertFrom-Json
 }
@@ -123,6 +123,39 @@ try {
     $d = Invoke-Collector
     $incident = $d.sources | ForEach-Object { $_.items } | Where-Object id -eq 'scalyr:svc|incident'
     Assert ($incident -and -not $incident.isNew) 'an item that missed one cycle keeps its first-seen time'
+
+    # --- run 5: live refinement queue (a twg query result as fixture) ---
+    $me = @{ accountId = 'u-me'; displayName = 'Me' }; $pat = @{ accountId = 'u-pat'; displayName = 'Pat' }; $kim = @{ accountId = 'u-kim'; displayName = 'Kim' }
+    function Comment($author, [double]$hoursAgo, [bool]$agent) {
+        $text = if ($agent) { "Questions. — Claude Ticket Refinement Agent (posted from Me's account)" } else { 'An answer.' }
+        @{ author = $author; created = $now.AddHours(-$hoursAgo).ToString('o')
+            body = @{ type = 'doc'; version = 1; content = @(@{ type = 'paragraph'; content = @(@{ type = 'text'; text = $text }) }) } }
+    }
+    function Ticket([string]$key, $reporter, [object[]]$comments) {
+        @{ key = $key; summary = "Summary $key"; url = "https://example.invalid/browse/$key"; reporter = $reporter; assignee = $me
+            comment = @{ comments = @($comments) } }
+    }
+    $fixture = Join-Path $root 'refinement.json'
+    @{ data = @{ issues = @(
+                (Ticket 'EX-10' $me @((Comment $me 48 $true)))                          # asked you 2 days ago
+                (Ticket 'EX-11' $me @((Comment $me 72 $true), (Comment $me 24 $false)))   # you already replied
+                (Ticket 'EX-12' $pat @((Comment $me 1 $true)))                          # asked Pat 1 hour ago
+                (Ticket 'EX-13' $pat @((Comment $me 240 $true), (Comment $kim 24 $false))) # Pat silent 10 days; Kim's comment does not count
+                (Ticket 'EX-14' $me @())                                                 # no comments yet
+            ) } } | ConvertTo-Json -Depth 20 | Set-Content $fixture -Encoding utf8
+    $d = Invoke-Collector @('-RefinementFixture', $fixture)
+    $refine = $d.sources | Where-Object id -eq 'ticket-refinement'
+    $r = @{}; foreach ($i in $refine.items) { $r[$i.id] = $i }
+    Assert ($r['refine:EX-10'].severity -eq 'action' -and $r['refine:EX-10'].title -like 'Answer EX-10*') 'your ticket with an open agent question is an action'
+    Assert (-not $r.ContainsKey('refine:EX-11')) 'your reply clears the ticket'
+    Assert ($r['refine:EX-12'].severity -eq 'info' -and $r['refine:EX-12'].title -like 'Waiting on Pat*') 'another reporter under 3 working days is info'
+    Assert ($r['refine:EX-13'].severity -eq 'action' -and $r['refine:EX-13'].title -like 'Nudge Pat*') 'another reporter over 3 working days needs a nudge; a third-party comment does not count'
+    Assert (-not $r.ContainsKey('refine:EX-14')) 'a ticket with no comments is not waiting'
+    Assert (-not $r.ContainsKey('refinement:needs-you')) 'the live list replaces the logged count'
+    Assert ($refine.summary -like '1 wait for your answer · 2 wait on others*') "summary counts, got '$($refine.summary)'"
+    # EX-10 to EX-13 are new this run, but the older draft fix PR (score 60) still outranks them (score 50).
+    $topIds = @($d.top.id)
+    Assert ($topIds.IndexOf('signal:EX-5') -ge 0 -and $topIds.IndexOf('signal:EX-5') -lt $topIds.IndexOf('refine:EX-10')) 'new items do not outrank higher scores'
 }
 finally {
     Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue

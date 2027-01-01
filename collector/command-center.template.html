@@ -71,18 +71,19 @@
   #top .row .title { font-size: 15px; }
   #top .row .meta { -webkit-line-clamp: 1; }
 
-  /* Cards: CSS columns give a masonry layout, so cards of different heights leave no holes. */
-  .cards { columns: 380px; column-gap: 14px; }
-  .card { break-inside: avoid; margin: 0 0 14px; padding: 14px 16px; }
+  /* Cards: an even grid of fixed-height cards; each card's item list scrolls inside it. */
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 14px; }
+  .card { height: 360px; display: flex; flex-direction: column; padding: 14px 16px 10px; min-width: 0; }
   .card-head { display: flex; align-items: center; gap: 8px; }
-  .card h3 { flex: 1; min-width: 0; margin: 0; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .card .chip { font-size: 11px; padding: 0 7px; }
+  .card h3 { min-width: 0; margin: 0; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .count { background: var(--hover); border-radius: 9px; padding: 0 7px; min-width: 22px; text-align: center; font-size: 12px; font-weight: 600; }
+  .card .chip { margin-left: auto; font-size: 11px; padding: 0 7px; }
   .card .meta { font-size: 12px; color: var(--muted); margin: 2px 0 6px; }
-  .card .summary { margin: 0 0 6px; font-size: 13px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-  .card .error { margin: 0 0 6px; font-size: 12.5px; border-left: 3px solid var(--critical); padding-left: 8px; }
-  .card .items { margin: 0 -8px; }
-  .card-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; margin-top: 4px; }
-  details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  .card .summary { margin: 0 0 6px; font-size: 13px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .card .error { margin: 0 0 6px; font-size: 12.5px; border-left: 3px solid var(--critical); padding-left: 8px;
+                 display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .card .items { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -8px; }
+  .card-foot { text-align: right; font-size: 12px; margin-top: 4px; }
   #needs-human-section .panel { padding: 10px 16px; }
   .need { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 0 8px; padding: 5px 0; }
   .need .title { font-weight: 600; font-size: 13.5px; }
@@ -124,7 +125,6 @@
   const SEVERITY = { alert: ['✕', 'Alert'], action: ['▲', 'Action'], info: ['●', 'Info'] };
   const STATUS = { red: ['✕', 'alert'], amber: ['▲', 'action'], green: ['✓', 'good'] };
   const COLLECTOR_STALE_MINUTES = 15;
-  const ITEMS_PER_CARD = 5;
 
   function el(tag, props = {}, ...children) {
     const node = document.createElement(tag);
@@ -168,20 +168,15 @@
     const meta = [];
     if (s.lastCheck) meta.push(`checked ${ago(s.lastCheck)}`);
     if (s.intervalMinutes) meta.push(s.intervalMinutes >= 1440 ? 'daily' : `every ${s.intervalMinutes} min`);
-    meta.push(s.items.length === 1 ? '1 item' : `${s.items.length} items`);
-    const shown = s.items.slice(0, ITEMS_PER_CARD), rest = s.items.slice(ITEMS_PER_CARD);
-    const body = el('article', { className: 'card panel' },
+    return el('article', { className: 'card panel' },
       el('div', { className: 'card-head' }, el('h3', { textContent: s.title, title: s.title }),
+        el('span', { className: 'count', textContent: s.items.length, title: 'Items on this card' }),
         el('span', { className: 'chip' }, el('span', { className: `icon ${cls}`, textContent: icon }), text)),
-      el('div', { className: 'meta', textContent: meta.join(' · ') }),
-      s.error ? el('p', { className: 'error', textContent: s.error }) : null,
+      meta.length ? el('div', { className: 'meta', textContent: meta.join(' · ') }) : null,
+      s.error ? el('p', { className: 'error', textContent: s.error, title: s.error }) : null,
       s.summary ? el('p', { className: 'summary', textContent: s.summary, title: s.summary }) : null,
-      shown.length ? el('ul', { className: 'items' }, ...shown.map(i => item(i, false))) : null);
-    const more = rest.length ? el('details', {}, el('summary', { textContent: `+${rest.length} more` }),
-      el('ul', { className: 'items' }, ...rest.map(i => item(i, false)))) : el('span');
-    if (rest.length || s.reportUrl) body.append(el('div', { className: 'card-foot' }, more,
-      s.reportUrl ? el('a', { href: s.reportUrl, textContent: 'Latest report', target: '_blank', rel: 'noopener' }) : null));
-    return body;
+      el('ul', { className: 'items' }, ...s.items.map(i => item(i, false))),
+      s.reportUrl ? el('div', { className: 'card-foot' }, el('a', { href: s.reportUrl, textContent: 'Latest report', target: '_blank', rel: 'noopener' })) : null);
   }
 
   function render() {
